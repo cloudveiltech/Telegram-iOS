@@ -109,7 +109,7 @@ open class CloudVeilSecurityController: NSObject {
                 if settingsCache != nil {
                     // Update the flag directly on the instance (no nested lock)
                     tg.setCacheHasBeenUpdated()
-                    print("[SETTINGS] Settings loaded from disk cache for user \(userId) org \(orgId)")
+                    self.log("[SETTINGS] Settings loaded from disk cache for user \(userId) org \(orgId)")
                 }
             }
         }
@@ -409,7 +409,7 @@ open class CloudVeilSecurityController: NSObject {
     }
     
     private func saveSettings(_ settings: TGSettingsResponse?, forUserId: Int64 = 0, orgId: NSInteger = 0) {
-        print("[SETTINGS] Save settings called")
+        self.log("[SETTINGS] Save settings called")
         self.accessQueue.sync {
             if let settings = settings {
                 // Update org ID if present in settings
@@ -468,10 +468,10 @@ open class CloudVeilSecurityController: NSObject {
                 TGUserController.withLock { tg in
                     if tg.getUserID() == Int(userId) && tg.getOrgID() == targetOrgId {
                         settingsCache = settings
-                        print("[SETTINGS] Settings cache updated in memory for user \(Int(userId)) org \(targetOrgId)")
+                        self.log("[SETTINGS] Settings cache updated in memory for user \(Int(userId)) org \(targetOrgId)")
                     } else {
-                        print("[SETTINGS] Settings cache NOT updated in memory due to user/org mismatch")
-                        print("[SETTINGS] details: current user \(tg.getUserID()) org \(tg.getOrgID()), settings user \(Int(userId)) org \(targetOrgId)")
+                        self.log("[SETTINGS] Settings cache NOT updated in memory due to user/org mismatch")
+                        self.log("[SETTINGS] details: current user \(tg.getUserID()) org \(tg.getOrgID()), settings user \(Int(userId)) org \(targetOrgId)")
                     }
                 }
             }
