@@ -44,6 +44,12 @@ public class UserBlacklist {
 open class CloudVeilSecurityController: NSObject {
     private let SUPPORT_BOT_ID = 689684671
     private let TAG = "CloudVeilSecurityController"
+
+    private func log(_ what: String) {
+        #if DEBUG
+        print("[\(self.TAG)] \(what)")
+        #endif
+    }
     
     public struct SecurityStaticSettings {
         public static let disableGlobalSearch = true
@@ -107,7 +113,7 @@ open class CloudVeilSecurityController: NSObject {
                 }
             }
         }
-        print("[\(self.TAG)] [SETTINGS] Settings accessed for user \(userId) org \(orgId), isCacheValid=\(isCacheValid ? "true" : "false")")
+        self.log("[SETTINGS] Settings accessed for user \(userId) org \(orgId), isCacheValid=\(isCacheValid ? "true" : "false")")
         return resp
     }
     
@@ -289,7 +295,7 @@ open class CloudVeilSecurityController: NSObject {
         return URLSession.shared.dataTask(with: req) { data, response, error in
             if let error = error {
                 SentrySDK.capture(error: error)
-                print("[\(self.TAG)] Error: \(error)")
+                self.log("Error: \(error)")
                 callback(nil)
                 return
             }
@@ -301,7 +307,7 @@ open class CloudVeilSecurityController: NSObject {
                     userInfo: ["error": "Invalid HTTP response"]
                 )
                 SentrySDK.capture(error: networkError)
-                print("[\(self.TAG)] Invalid HTTP response")
+                self.log("Invalid HTTP response")
                 callback(nil)
                 return
             }
@@ -321,7 +327,7 @@ open class CloudVeilSecurityController: NSObject {
                     userInfo: ["error": errorDetails]
                 )
                 SentrySDK.capture(error: requestError)
-                print("[\(self.TAG)] \(errorDetails)")
+                self.log(errorDetails)
                 callback(nil)
                 return
             }
@@ -338,7 +344,7 @@ open class CloudVeilSecurityController: NSObject {
                     userInfo: ["error": errorDetails]
                 )
                 SentrySDK.capture(error: parsingError)
-                print("[\(self.TAG)] \(errorDetails)")
+                self.log(errorDetails)
                 callback(nil)
             }
         }
