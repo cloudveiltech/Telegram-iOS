@@ -21,8 +21,7 @@ class BuildConfiguration:
         app_specific_url_scheme,
         premium_iap_product_id,
         enable_siri,
-        enable_icloud,
-        cloudveil_shiplogs
+        enable_icloud
     ):
         self.bundle_id = bundle_id
         self.api_id = api_id
@@ -36,7 +35,6 @@ class BuildConfiguration:
         self.premium_iap_product_id = premium_iap_product_id
         self.enable_siri = enable_siri
         self.enable_icloud = enable_icloud
-        self.cloudveil_shiplogs = cloudveil_shiplogs
 
     def write_to_variables_file(self, bazel_path, use_xcode_managed_codesigning, aps_environment, path):
         string = ''
@@ -55,7 +53,6 @@ class BuildConfiguration:
         string += 'telegram_aps_environment = "{}"\n'.format(aps_environment)
         string += 'telegram_enable_siri = {}\n'.format(self.enable_siri)
         string += 'telegram_enable_icloud = {}\n'.format(self.enable_icloud)
-        string += 'cloudveil_shiplogs = {}\n'.format(self.cloudveil_shiplogs)
         string += 'telegram_enable_watch = True\n'
 
         if os.path.exists(path):
@@ -99,8 +96,7 @@ def build_configuration_from_json(path):
             app_specific_url_scheme=configuration_dict['app_specific_url_scheme'],
             premium_iap_product_id=configuration_dict['premium_iap_product_id'],
             enable_siri=configuration_dict['enable_siri'],
-            enable_icloud=configuration_dict['enable_icloud'],
-            cloudveil_shiplogs=configuration_dict['cloudveil_shiplogs']
+            enable_icloud=configuration_dict['enable_icloud']
         )
 
 
