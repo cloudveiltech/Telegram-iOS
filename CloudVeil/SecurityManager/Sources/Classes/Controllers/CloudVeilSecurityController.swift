@@ -10,7 +10,6 @@ import Foundation
 import UIKit
 import ObjectMapper
 import Sentry
-import CloudVeil
 
 fileprivate let SETTINGS_URL = URL(string: "https://messenger.cloudveil.org/api/v1/messenger/settings")!
 
@@ -108,7 +107,7 @@ open class CloudVeilSecurityController: NSObject {
                 }
             }
         }
-        CVLog.log(self.TAG, "[SETTINGS] Settings accessed for user \(userId) org \(orgId), isCacheValid=\(isCacheValid ? "true" : "false")")
+        print("[\(self.TAG)] [SETTINGS] Settings accessed for user \(userId) org \(orgId), isCacheValid=\(isCacheValid ? "true" : "false")")
         return resp
     }
     
@@ -290,7 +289,7 @@ open class CloudVeilSecurityController: NSObject {
         return URLSession.shared.dataTask(with: req) { data, response, error in
             if let error = error {
                 SentrySDK.capture(error: error)
-                CVLog.log(self.TAG, "Error: \(error)")
+                print("[\(self.TAG)] Error: \(error)")
                 callback(nil)
                 return
             }
@@ -302,7 +301,7 @@ open class CloudVeilSecurityController: NSObject {
                     userInfo: ["error": "Invalid HTTP response"]
                 )
                 SentrySDK.capture(error: networkError)
-                CVLog.log(self.TAG, "Invalid HTTP response")
+                print("[\(self.TAG)] Invalid HTTP response")
                 callback(nil)
                 return
             }
@@ -322,7 +321,7 @@ open class CloudVeilSecurityController: NSObject {
                     userInfo: ["error": errorDetails]
                 )
                 SentrySDK.capture(error: requestError)
-                CVLog.log(self.TAG, errorDetails)
+                print("[\(self.TAG)] \(errorDetails)")
                 callback(nil)
                 return
             }
@@ -339,7 +338,7 @@ open class CloudVeilSecurityController: NSObject {
                     userInfo: ["error": errorDetails]
                 )
                 SentrySDK.capture(error: parsingError)
-                CVLog.log(self.TAG, errorDetails)
+                print("[\(self.TAG)] \(errorDetails)")
                 callback(nil)
             }
         }
