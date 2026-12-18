@@ -2,8 +2,6 @@
 import Foundation
 import UIKit
 
-import TelegramCore
-
 import Sentry
 import CloudVeilSecurityManager
 
@@ -17,16 +15,8 @@ import CloudVeilSecurityManager
         let folder = groupUrl
             .appendingPathComponent("Library", isDirectory: true)
             .appendingPathComponent("CVLogs", isDirectory: true)
-        guard FileManager.default.fileExists(atPath: folder.path) else {
-            return
-        }
-        do {
-            try FileManager.default.removeItem(at: folder)
-            Logger.shared.log("CVApp", "removed legacy log folder")
-        } catch {
-            // No retry: the next launch tries again.
-            Logger.shared.log("CVApp", "removing legacy log folder failed: \(error)")
-        }
+        // Silent, like Telegram's own legacy log cleanup: this can run before Logger.shared is set up. If it fails, the next launch tries again.
+        let _ = try? FileManager.default.removeItem(at: folder)
     }
 
     override func application(
