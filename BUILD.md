@@ -23,7 +23,6 @@
   "enable_icloud": true,
   "is_internal_build": "true",
   "is_appstore_build": "true",
-  "cloudveil_shiplogs": false,
   "telegram_use_xcode_managed_codesigning": "true"
 }
 ```

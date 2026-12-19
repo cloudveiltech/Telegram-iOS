@@ -31,6 +31,5 @@ swift_library(
     deps = [    
         "@ObjectMapper//:ObjectMapper",
         "//third-party/Sentry:Sentry",
-        "//submodules/CloudVeil:CloudVeil",
     ],
 )

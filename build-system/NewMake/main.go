@@ -26,7 +26,6 @@ type Config struct {
 	BuildMode        string
 	AppVersion       string
 	BazelPath        string
-	ShipLogs         bool
 	FakeMode         bool
 	SkipArchive      bool
 	BazelConfig      *BazelConfig
@@ -78,7 +77,7 @@ usage: ./make test
 usage: ./make project
 	generate an Xcode project
 
-usage: ./make build [-noarchive] [-shiplogs] [-fakecv] [-for sim|dev|dist] [-mode debug|release]
+usage: ./make build [-noarchive] [-fakecv] [-for sim|dev|dist] [-mode debug|release]
 	build telegram
 
 	-for	Build for simulator, development, or distribution. Controls the type of codesigning.
@@ -91,8 +90,6 @@ usage: ./make build [-noarchive] [-shiplogs] [-fakecv] [-for sim|dev|dist] [-mod
 		debugging symbols.
 		
 	-noarchive	Don't copy the build outputs to the archive paths. Don't bump the build number.
-		
-	-shiplogs	Enable uploading telegram logs to Sandy Creek Technologies servers.
 		
 	-fakecv	Use fake response from CloudVeil servers
 
@@ -129,11 +126,6 @@ telegram_aps_environment = "development"
 telegram_enable_siri = {{ if .BazelConfig.EnableSiri -}} True {{- else -}} False {{- end }}
 telegram_enable_icloud = {{ if .BazelConfig.EnableIcloud -}} True {{- else -}} False {{- end }}
 telegram_enable_watch = True
-{{ if .ShipLogs -}}
-cloudveil_shiplogs = True
-{{- else -}}
-cloudveil_shiplogs = False
-{{- end }}
 `
 
 // usage outputs command usage to the given writer
@@ -222,7 +214,6 @@ func readConfig(cmd string) (*Config, error) {
 		}
 	})
 	flag.BoolVar(&cfg.SkipArchive, "noarchive", false, "")
-	flag.BoolVar(&cfg.ShipLogs, "shiplogs", false, "")
 	flag.BoolVar(&cfg.FakeMode, "fakecv", false, "")
 	flag.CommandLine.Usage = func() {
 		usage(os.Stderr)

@@ -10,7 +10,6 @@ import Foundation
 import UIKit
 import ObjectMapper
 import Sentry
-import CloudVeil
 
 fileprivate let SETTINGS_URL = URL(string: "https://messenger.cloudveil.org/api/v1/messenger/settings")!
 
@@ -45,6 +44,12 @@ public class UserBlacklist {
 open class CloudVeilSecurityController: NSObject {
     private let SUPPORT_BOT_ID = 689684671
     private let TAG = "CloudVeilSecurityController"
+
+    private func log(_ what: String) {
+        #if DEBUG
+        print("[\(self.TAG)] \(what)")
+        #endif
+    }
     
     public struct SecurityStaticSettings {
         public static let disableGlobalSearch = true
@@ -104,11 +109,11 @@ open class CloudVeilSecurityController: NSObject {
                 if settingsCache != nil {
                     // Update the flag directly on the instance (no nested lock)
                     tg.setCacheHasBeenUpdated()
-                    print("[SETTINGS] Settings loaded from disk cache for user \(userId) org \(orgId)")
+                    self.log("[SETTINGS] Settings loaded from disk cache for user \(userId) org \(orgId)")
                 }
             }
         }
-        CVLog.log(self.TAG, "[SETTINGS] Settings accessed for user \(userId) org \(orgId), isCacheValid=\(isCacheValid ? "true" : "false")")
+        self.log("[SETTINGS] Settings accessed for user \(userId) org \(orgId), isCacheValid=\(isCacheValid ? "true" : "false")")
         return resp
     }
     
@@ -290,7 +295,7 @@ open class CloudVeilSecurityController: NSObject {
         return URLSession.shared.dataTask(with: req) { data, response, error in
             if let error = error {
                 SentrySDK.capture(error: error)
-                CVLog.log(self.TAG, "Error: \(error)")
+                self.log("Error: \(error)")
                 callback(nil)
                 return
             }
@@ -302,7 +307,7 @@ open class CloudVeilSecurityController: NSObject {
                     userInfo: ["error": "Invalid HTTP response"]
                 )
                 SentrySDK.capture(error: networkError)
-                CVLog.log(self.TAG, "Invalid HTTP response")
+                self.log("Invalid HTTP response")
                 callback(nil)
                 return
             }
@@ -322,7 +327,7 @@ open class CloudVeilSecurityController: NSObject {
                     userInfo: ["error": errorDetails]
                 )
                 SentrySDK.capture(error: requestError)
-                CVLog.log(self.TAG, errorDetails)
+                self.log(errorDetails)
                 callback(nil)
                 return
             }
@@ -339,7 +344,7 @@ open class CloudVeilSecurityController: NSObject {
                     userInfo: ["error": errorDetails]
                 )
                 SentrySDK.capture(error: parsingError)
-                CVLog.log(self.TAG, errorDetails)
+                self.log(errorDetails)
                 callback(nil)
             }
         }
@@ -404,7 +409,7 @@ open class CloudVeilSecurityController: NSObject {
     }
     
     private func saveSettings(_ settings: TGSettingsResponse?, forUserId: Int64 = 0, orgId: NSInteger = 0) {
-        print("[SETTINGS] Save settings called")
+        self.log("[SETTINGS] Save settings called")
         self.accessQueue.sync {
             if let settings = settings {
                 // Update org ID if present in settings
@@ -463,10 +468,10 @@ open class CloudVeilSecurityController: NSObject {
                 TGUserController.withLock { tg in
                     if tg.getUserID() == Int(userId) && tg.getOrgID() == targetOrgId {
                         settingsCache = settings
-                        print("[SETTINGS] Settings cache updated in memory for user \(Int(userId)) org \(targetOrgId)")
+                        self.log("[SETTINGS] Settings cache updated in memory for user \(Int(userId)) org \(targetOrgId)")
                     } else {
-                        print("[SETTINGS] Settings cache NOT updated in memory due to user/org mismatch")
-                        print("[SETTINGS] details: current user \(tg.getUserID()) org \(tg.getOrgID()), settings user \(Int(userId)) org \(targetOrgId)")
+                        self.log("[SETTINGS] Settings cache NOT updated in memory due to user/org mismatch")
+                        self.log("[SETTINGS] details: current user \(tg.getUserID()) org \(tg.getOrgID()), settings user \(Int(userId)) org \(targetOrgId)")
                     }
                 }
             }

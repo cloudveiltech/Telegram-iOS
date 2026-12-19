@@ -12,7 +12,6 @@ swift_library(
     deps = [
         #CloudVeil start
         "//CloudVeil/SecurityManager:CloudVeilSecurityManager",
-        "//submodules/CloudVeil:CloudVeil",
         #CloudVeil end
         "//submodules/TelegramApi:TelegramApi",
         "//submodules/MtProtoKit:MtProtoKit",
