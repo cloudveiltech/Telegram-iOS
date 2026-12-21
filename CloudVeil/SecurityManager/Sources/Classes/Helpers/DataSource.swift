@@ -25,7 +25,7 @@ class DataSource<T: Mappable> {
         return nil
     }
     
-    class func set(_ value: Any?, forKey: String) {
+    private class func set(_ value: Any?, forKey: String) {
         if let userDefaults = UserDefaults(suiteName: "group.com.cloudveil.CloudVeilMessenger") {
             userDefaults.set(value, forKey: forKey)
             userDefaults.synchronize()
@@ -35,37 +35,14 @@ class DataSource<T: Mappable> {
     
     // MARK: - Mappable single object
     
-    class func set(_ value: T?, forKey: String = String(describing: T.self)) {
-        
-        guard let v = value else {
-            return set(value, forKey: forKey)
-        }
-        
-        set(Mapper<T>().toJSONString(v), forKey: forKey)
+    class func set(_ value: T, forKey: String = String(describing: T.self)) {
+        set(Mapper<T>().toJSONString(value), forKey: forKey)
     }
     
     class func value(forKey: String = String(describing: T.self), mapper: Mapper<T> = Mapper<T>()) -> T? {
         
         if let jsonString = value(forKey: forKey) as? String {
             return mapper.map(JSONString: jsonString)
-        }
-        return nil
-    }
-    
-    
-    // MARK: - Mappable objects array
-    
-    class func set(_ value: [T]?, forKey: String = String(describing: T.self)) {
-        
-        guard let v = value else {
-            return set(value, forKey: forKey)
-        }
-        set(Mapper().toJSONString(v), forKey: forKey)
-    }
-    
-    class func array(forKey: String = String(describing: T.self), mapper: Mapper<T> = Mapper<T>()) -> [T]? {
-        if let jsonString = value(forKey: forKey) as? String {
-            return mapper.mapArray(JSONString: jsonString)
         }
         return nil
     }
