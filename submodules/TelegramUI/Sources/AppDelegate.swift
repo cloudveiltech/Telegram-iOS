@@ -3064,11 +3064,10 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     private let currentCheckForUpdatesDisposable = MetaDisposable()
     
     private func maybeCheckForUpdates() {
-        // CloudVeil disable the AppCenter for all build
-        let cloudVeilDisable = true
-        guard cloudVeilDisable == false else { return }
+        // CloudVeil start
+        // Update check is disabled for all builds: compile the body out like the simulator does.
+        #if targetEnvironment(simulator) || true
         // CloudVeil end
-        #if targetEnvironment(simulator)
         #else
         guard let buildConfig = self.buildConfig else {
             return
