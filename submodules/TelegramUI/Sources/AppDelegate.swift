@@ -2059,12 +2059,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     }
     
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable : Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
-        let _ = (self.sharedContextPromise.get()
-        |> take(1)
-        |> deliverOnMainQueue).start(next: { sharedApplicationContext in
-            sharedApplicationContext.wakeupManager.allowBackgroundTimeExtension(timeout: 2.0)
-        })
-        
+        //CloudVeil start
+        // The 2 s extension window is opened below, where each push is answered.
+        //CloudVeil end
         var redactedPayload = userInfo
         if var aps = redactedPayload["aps"] as? [AnyHashable: Any] {
             if Logger.shared.redactSensitiveData {
@@ -2082,11 +2079,13 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         
         if let firebaseAuth = redactedPayload["com.google.firebase.auth"] as? String {
             guard let firebaseAuthData = firebaseAuth.data(using: .utf8), let firebaseJson = try? JSONSerialization.jsonObject(with: firebaseAuthData) else {
-                completionHandler(.newData)
+                //CloudVeil start
+                self.completeRemoteNotificationAfterExtensionWindow(.newData, completionHandler: completionHandler)
                 return
             }
             guard let firebaseDict = firebaseJson as? [String: Any] else {
-                completionHandler(.newData)
+                self.completeRemoteNotificationAfterExtensionWindow(.newData, completionHandler: completionHandler)
+                //CloudVeil end
                 return
             }
             
@@ -2096,7 +2095,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                 self.firebaseSecrets = firebaseSecrets
             }
             
-            completionHandler(.newData)
+            //CloudVeil start
+            self.completeRemoteNotificationAfterExtensionWindow(.newData, completionHandler: completionHandler)
+            //CloudVeil end
             return
         }
         
@@ -2105,24 +2106,50 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             firebaseRequestVerificationSecrets[nonce] = secret
             self.firebaseRequestVerificationSecrets = firebaseRequestVerificationSecrets
             
-            completionHandler(.newData)
+            //CloudVeil start
+            self.completeRemoteNotificationAfterExtensionWindow(.newData, completionHandler: completionHandler)
+            //CloudVeil end
             return
         }
 
         if userInfo["p"] == nil {
-            completionHandler(.noData)
+            //CloudVeil start
+            self.completeRemoteNotificationAfterExtensionWindow(.noData, completionHandler: completionHandler)
+            //CloudVeil end
             return
         }
         
         let _ = (self.sharedContextPromise.get()
         |> take(1)
         |> deliverOnMainQueue).start(next: { sharedApplicationContext in
+            //CloudVeil start
+            // Its completion is held while there is work, up to 24 s; the pushes answered above hold theirs only for
+            // the window.
+            sharedApplicationContext.wakeupManager.allowBackgroundTimeExtension(timeout: 2.0)
+            //CloudVeil end
             sharedApplicationContext.wakeupManager.replaceCurrentExtensionWithExternalTime(completion: {
                 completionHandler(.newData)
             }, timeout: 29.0)
             sharedApplicationContext.notificationManager.addNotification(userInfo)
         })
     }
+    
+    //CloudVeil start
+    /// A silent push answered at once still opens the 2 s extension window, as every push does: the wakeup manager
+    /// holds its completion for the window and calls it once transactions have stopped (0xdead10cc).
+    private func completeRemoteNotificationAfterExtensionWindow(
+        _ result: UIBackgroundFetchResult,
+        completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        let _ = (self.sharedContextPromise.get()
+        |> take(1)
+        |> deliverOnMainQueue).start(next: { sharedApplicationContext in
+            sharedApplicationContext.wakeupManager.allowBackgroundTimeExtension(timeout: 2.0, holding: {
+                completionHandler(result)
+            })
+        })
+    }
+    //CloudVeil end
 
     public func pushRegistry(_ registry: PKPushRegistry, didUpdate credentials: PKPushCredentials, for type: PKPushType) {
         if #available(iOS 9.0, *) {
