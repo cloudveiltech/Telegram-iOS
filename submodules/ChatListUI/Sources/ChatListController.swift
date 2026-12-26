@@ -3001,7 +3001,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
             alert.addAction(UIAlertAction(title: self.presentationData.strings.Common_Cancel, style: UIAlertAction.Style.default, handler: nil))
             alert.addAction(UIAlertAction(title: self.presentationData.strings.ChatList_OrganizationChangeAlert_Action, style: UIAlertAction.Style.default, handler: { [self] _ in
                 let userId = TGUserController.userID
-                let url =  "https://messenger.cloudveil.org/unblock_status/\(userId)"
+                let url =  "\(CloudVeilConstant.baseUrl)/unblock_status/\(userId)"
                 if #available(iOSApplicationExtension 9.0, iOS 9.0, *) {
                     if let parsed = URL(string: url) {
                         let safariController = SFSafariViewController(url: parsed)

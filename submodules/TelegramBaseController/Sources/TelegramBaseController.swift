@@ -444,7 +444,7 @@ open class TelegramBaseController: ViewController, KeyShortcutResponder {
     private static func openUnblockRequest(peerView: Peer, context: AccountContext, controller: ViewController, presentationData: PresentationData) {
         let (_, peerId) = readPeerTypeAndId(peerView: peerView)
         let userId = TGUserController.userID
-        let url = "https://messenger.cloudveil.org/unblock/\(userId)/\(peerId)"
+        let url = "\(CloudVeilConstant.baseUrl)/unblock/\(userId)/\(peerId)"
 
         context.sharedContext.openExternalUrl(
             context: context, urlContext: .generic, url: url, forceExternal: false,

@@ -342,7 +342,7 @@ extension PeerInfoScreenNode {
                     let userId = TGUserController.userID
                     self.context.sharedContext.openExternalUrl(
                         context: self.context, urlContext: .generic,
-                        url: "https://messenger.cloudveil.org/unblock_status/\(userId)",
+                        url: "\(CloudVeilConstant.baseUrl)/unblock_status/\(userId)",
                         forceExternal: false, presentationData: self.presentationData,
                         navigationController: navCtrl, dismissInput: {}
                     )
@@ -420,7 +420,7 @@ extension PeerInfoScreenNode {
         let navCtrl = self.controller?.navigationController as? NavigationController
         self.context.sharedContext.openExternalUrl(
             context: self.context, urlContext: .generic,
-            url: "https://messenger.cloudveil.org",
+            url: CloudVeilConstant.baseUrl,
             forceExternal: false, presentationData: self.presentationData,
             navigationController: navCtrl, dismissInput: {}
         )
