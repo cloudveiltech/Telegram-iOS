@@ -421,11 +421,11 @@ open class TelegramBaseController: ViewController, KeyShortcutResponder {
                     presentationData: presentationData)
             }),
         ]
-        if let orgId = CloudVeilSecurityController.shared.organizationId {
+        if let policyUrl = CloudVeilSecurityController.shared.organizationPolicyUrl {
             actions.append(TextAlertAction(type: .genericAction, title: "View Policy", action: {
                 context.sharedContext.openExternalUrl(
                     context: context, urlContext: .generic,
-                    url: "https://messenger.cloudveil.org/organization/policy/\(orgId)",
+                    url: policyUrl,
                     forceExternal: false, presentationData: presentationData,
                     navigationController: controller.navigationController as? NavigationController,
                     dismissInput: {})

@@ -11,7 +11,7 @@ import UIKit
 import ObjectMapper
 import Sentry
 
-fileprivate let SETTINGS_URL = URL(string: "https://messenger.cloudveil.org/api/v1/messenger/settings")!
+fileprivate let SETTINGS_URL = URL(string: "\(CloudVeilConstant.baseUrl)/api/v1/messenger/settings")!
 
 public class UserBlacklist {
     private var cache: [Int64] = []
@@ -211,8 +211,10 @@ open class CloudVeilSecurityController: NSObject {
 
     public var organizationPolicyUrl: String? {
         return withSettings {
-            let value = $0?.organization?.policyUrl ?? ""
-            return value.isEmpty ? nil : value
+            if let url = $0?.organization?.policyUrl, !url.isEmpty {
+                return url
+            }
+            return $0?.organization?.id.map { "\(CloudVeilConstant.baseUrl)/organization/policy/\($0)" }
         }
     }
     
