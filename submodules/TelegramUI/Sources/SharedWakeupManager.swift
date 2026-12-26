@@ -78,6 +78,14 @@ public final class SharedWakeupManager {
     private var allowBackgroundTimeExtensionDeadline: Double?
     private var allowBackgroundTimeExtensionDeadlineTimer: SwiftSignalKit.Timer?
     private var isInBackgroundExtension: Bool = false
+    //CloudVeil start
+    /// Set when background time was given up with transactions stopped; until new time is granted, the extension
+    /// window does not let them begin again.
+    private var hasGivenUpBackgroundTime: Bool = false
+    /// Background tasks whose end waits for the databases to drain (`endBackgroundTaskAfterTransactions`). A task's
+    /// expiration handler ends it at once instead (`endExpiredBackgroundTask`); the queued end then does nothing.
+    private var backgroundTasksEndingAfterTransactions: Set<UIBackgroundTaskIdentifier> = Set()
+    //CloudVeil end
     
     private var accountSettingsDisposable: Disposable?
     private var inForegroundDisposable: Disposable?
@@ -88,6 +96,12 @@ public final class SharedWakeupManager {
     private var currentTask: (UIBackgroundTaskIdentifier, Double, SwiftSignalKit.Timer)?
     private var currentExternalCompletion: (() -> Void, SwiftSignalKit.Timer)?
     private var currentExternalCompletionValidationTimer: SwiftSignalKit.Timer?
+    //CloudVeil start
+    /// Completions of silent pushes answered at once, held for their extension window
+    /// (`allowBackgroundTimeExtension(timeout:holding:)`).
+    private var heldPushCompletions: [Int: (completion: () -> Void, timer: SwiftSignalKit.Timer)] = [:]
+    private var nextHeldPushCompletionId: Int = 0
+    //CloudVeil end
     
     private var managedPausedInBackgroundPlayer: Disposable?
     private var keepIdleDisposable: Disposable?
@@ -370,6 +384,12 @@ public final class SharedWakeupManager {
             timer.invalidate()
             self.endBackgroundTask(taskId)
         }
+        //CloudVeil start
+        for (_, held) in self.heldPushCompletions {
+            held.timer.invalidate()
+            held.completion()
+        }
+        //CloudVeil end
     }
     
     private func updateBackgroundProcessingTaskStateFromPendingMediaUploads() {
@@ -891,8 +911,31 @@ public final class SharedWakeupManager {
         }
     }
     
+    //CloudVeil start
+    /// A silent push the app answers at once (no payload, Firebase, verify) opens the extension window as any push
+    /// does, in which a background-wakeup task may begin for pending work. Its completion, the push's own background
+    /// time, is held for the window, in which transactions may begin, and given up after it once they have stopped.
+    func allowBackgroundTimeExtension(timeout: Double, holding completion: @escaping () -> Void) {
+        let id = self.nextHeldPushCompletionId
+        self.nextHeldPushCompletionId += 1
+        let timer = SwiftSignalKit.Timer(timeout: timeout, repeat: false, completion: { [weak self] in
+            guard let self, let held = self.heldPushCompletions.removeValue(forKey: id) else {
+                return
+            }
+            self.checkTasks(releaseAfterTransactionsComplete: [held.completion])
+        }, queue: .mainQueue())
+        self.heldPushCompletions[id] = (completion: completion, timer: timer)
+        timer.start()
+        
+        self.allowBackgroundTimeExtension(timeout: timeout)
+    }
+    //CloudVeil end
+    
     func allowBackgroundTimeExtension(timeout: Double, extendNow: Bool = false) {
         let shouldCheckTasks = self.allowBackgroundTimeExtensionDeadline == nil
+        //CloudVeil start
+        self.hasGivenUpBackgroundTime = false
+        //CloudVeil end
         self.allowBackgroundTimeExtensionDeadline = CFAbsoluteTimeGetCurrent() + timeout
         
         self.allowBackgroundTimeExtensionDeadlineTimer?.invalidate()
@@ -914,29 +957,43 @@ public final class SharedWakeupManager {
                     }
                     strongSelf.activeExplicitExtensionTimer?.invalidate()
                     strongSelf.activeExplicitExtensionTimer = nil
+                    //CloudVeil start
+                    var releases: [() -> Void] = []
                     if let activeExplicitExtensionTask = strongSelf.activeExplicitExtensionTask {
                         strongSelf.activeExplicitExtensionTask = nil
-                        strongSelf.endBackgroundTask(activeExplicitExtensionTask)
+                        releases.append(strongSelf.endBackgroundTaskAfterTransactions(activeExplicitExtensionTask))
                     }
-                    strongSelf.checkTasks()
+                    strongSelf.checkTasks(releaseAfterTransactionsComplete: releases)
+                    //CloudVeil end
                 }, queue: .mainQueue())
                 self.activeExplicitExtensionTimer = activeExplicitExtensionTimer
                 activeExplicitExtensionTimer.start()
                 
-                self.activeExplicitExtensionTask = self.beginBackgroundTask("explicit-extension") { [weak self, weak activeExplicitExtensionTimer] in
-                    guard let self, let activeExplicitExtensionTimer else {
+                //CloudVeil start
+                var extensionTaskId: UIBackgroundTaskIdentifier?
+                extensionTaskId = self.beginBackgroundTask("explicit-extension") {
+                    [weak self, weak activeExplicitExtensionTimer] in
+                    guard let self else {
                         return
                     }
-                    if self.activeExplicitExtensionTimer === activeExplicitExtensionTimer {
+                    if let activeExplicitExtensionTimer,
+                       self.activeExplicitExtensionTimer === activeExplicitExtensionTimer {
                         self.activeExplicitExtensionTimer?.invalidate()
                         self.activeExplicitExtensionTimer = nil
+                        var releases: [() -> Void] = []
                         if let activeExplicitExtensionTask = self.activeExplicitExtensionTask {
                             self.activeExplicitExtensionTask = nil
-                            self.endBackgroundTask(activeExplicitExtensionTask)
+                            releases.append(self.endBackgroundTaskAfterTransactions(activeExplicitExtensionTask))
                         }
-                        self.checkTasks()
+                        self.checkTasks(releaseAfterTransactionsComplete: releases)
+                    }
+                    // Also when the 20 s timer has queued the end and the drain has not run it yet.
+                    if let extensionTaskId {
+                        self.endExpiredBackgroundTask("explicit-extension", extensionTaskId)
                     }
                 }
+                self.activeExplicitExtensionTask = extensionTaskId
+                //CloudVeil end
             }
         }
         if shouldCheckTasks || extendNow {
@@ -945,6 +1002,9 @@ public final class SharedWakeupManager {
     }
     
     func replaceCurrentExtensionWithExternalTime(completion: @escaping () -> Void, timeout: Double) {
+        //CloudVeil start
+        self.hasGivenUpBackgroundTime = false
+        //CloudVeil end
         if let (currentCompletion, timer) = self.currentExternalCompletion {
             currentCompletion()
             timer.invalidate()
@@ -956,12 +1016,15 @@ public final class SharedWakeupManager {
             }
             strongSelf.currentExternalCompletionValidationTimer?.invalidate()
             strongSelf.currentExternalCompletionValidationTimer = nil
+            //CloudVeil start
+            var releases: [() -> Void] = []
             if let (completion, timer) = strongSelf.currentExternalCompletion {
                 strongSelf.currentExternalCompletion = nil
                 timer.invalidate()
-                completion()
+                releases.append(completion)
             }
-            strongSelf.checkTasks()
+            strongSelf.checkTasks(releaseAfterTransactionsComplete: releases)
+            //CloudVeil end
         }, queue: Queue.mainQueue())
         self.currentExternalCompletion = (completion, timer)
         timer.start()
@@ -980,7 +1043,35 @@ public final class SharedWakeupManager {
         self.checkTasks()
     }
     
-    func checkTasks() {
+    //CloudVeil start
+    /// A release for `releaseAfterTransactionsComplete` that ends a background task, once: it does nothing if the
+    /// task's expiration handler has ended it first.
+    private func endBackgroundTaskAfterTransactions(_ taskId: UIBackgroundTaskIdentifier) -> () -> Void {
+        self.backgroundTasksEndingAfterTransactions.insert(taskId)
+        return {
+            if self.backgroundTasksEndingAfterTransactions.remove(taskId) != nil {
+                self.endBackgroundTask(taskId)
+            }
+        }
+    }
+    
+    /// Called by a task's expiration handler after `checkTasks` has queued the task's end: the handler must end the
+    /// task before it returns (Apple's contract), so it cannot wait for the drain, which runs behind everything queued
+    /// on the Postbox queue. Transactions have been told to stop (unless a push's held completion keeps them going),
+    /// but one may still be running, as on master.
+    private func endExpiredBackgroundTask(_ name: String, _ taskId: UIBackgroundTaskIdentifier) {
+        if self.backgroundTasksEndingAfterTransactions.remove(taskId) != nil {
+            Logger.shared.log("Wakeup", "\(name) expired: ending task \(taskId.rawValue) before the drain")
+            self.endBackgroundTask(taskId)
+        }
+    }
+    
+    /// `releaseAfterTransactionsComplete` gives up background time the app holds (a background task, a silent push's
+    /// completion). In the background each one runs only once every account's database has stopped beginning
+    /// transactions and finished the running one: suspended inside a transaction, the app holds the database's lock and
+    /// RunningBoard kills it (0xdead10cc).
+    func checkTasks(releaseAfterTransactionsComplete releases: [() -> Void] = []) {
+    //CloudVeil end
         var hasTasksForBackgroundExtension = false
         
         var hasActiveCalls = false
@@ -992,19 +1083,25 @@ public final class SharedWakeupManager {
             pendingMessageCount += tasks.importantTasks.pendingMessageCount
         }
         
-        var endTaskAfterTransactionsComplete: UIBackgroundTaskIdentifier?
+        //CloudVeil start
+        var releaseAfterTransactionsComplete = releases
+        //CloudVeil end
         
         if self.inForeground || self.hasActiveAudioSession || hasActiveCalls {
             if let (completion, timer) = self.currentExternalCompletion {
                 self.currentExternalCompletion = nil
-                completion()
+                //CloudVeil start
+                releaseAfterTransactionsComplete.append(completion)
+                //CloudVeil end
                 timer.invalidate()
             }
             
             if let (taskId, _, timer) = self.currentTask {
                 self.currentTask = nil
                 timer.invalidate()
-                self.endBackgroundTask(taskId)
+                //CloudVeil start
+                releaseAfterTransactionsComplete.append(self.endBackgroundTaskAfterTransactions(taskId))
+                //CloudVeil end
                 self.isInBackgroundExtension = false
             }
         } else {
@@ -1018,7 +1115,9 @@ public final class SharedWakeupManager {
             if !hasTasksForBackgroundExtension && self.currentExternalCompletionValidationTimer == nil {
                 if let (completion, timer) = self.currentExternalCompletion {
                     self.currentExternalCompletion = nil
-                    completion()
+                    //CloudVeil start
+                    releaseAfterTransactionsComplete.append(completion)
+                    //CloudVeil end
                     timer.invalidate()
                 }
             }
@@ -1048,22 +1147,38 @@ public final class SharedWakeupManager {
                                 return
                             }
                             
-                            if let actualTaskId {
-                                strongSelf.endBackgroundTask(actualTaskId)
+                            //CloudVeil start
+                            var releases: [() -> Void] = []
+                            if let taskIdToEnd = actualTaskId {
+                                // The timer and the system's expiration handler both land here; end the task once.
+                                actualTaskId = nil
+                                releases.append(strongSelf.endBackgroundTaskAfterTransactions(taskIdToEnd))
                                 
-                                if let (taskId, _, timer) = strongSelf.currentTask, taskId == actualTaskId {
+                                if let (taskId, _, timer) = strongSelf.currentTask, taskId == taskIdToEnd {
                                     timer.invalidate()
                                     strongSelf.currentTask = nil
                                 }
                             }
                             
-                            strongSelf.isInBackgroundExtension = false
-                            strongSelf.checkTasks()
+                            // A newer wakeup task begun after this one's end was queued still holds time: only the
+                            // last task's end leaves the extension.
+                            if strongSelf.currentTask == nil {
+                                strongSelf.isInBackgroundExtension = false
+                            }
+                            strongSelf.checkTasks(releaseAfterTransactionsComplete: releases)
                         }
-                        if let taskId = self.beginBackgroundTask("background-wakeup", {
+                        // `actualTaskId` is cleared by whichever lands first; the system's handler still ends the
+                        // task, also when the timer has queued its end and the drain has not run it yet.
+                        var expiringTaskId: UIBackgroundTaskIdentifier?
+                        if let taskId = self.beginBackgroundTask("background-wakeup", { [weak self] in
                             handleExpiration()
+                            if let self, let expiringTaskId {
+                                self.endExpiredBackgroundTask("background-wakeup", expiringTaskId)
+                            }
                         }) {
                             actualTaskId = taskId
+                            expiringTaskId = taskId
+                            //CloudVeil end
                             let timer = SwiftSignalKit.Timer(timeout: min(30.0, max(0.0, self.backgroundTimeRemaining() - 5.0)), repeat: false, completion: {
                                 handleExpiration()
                             }, queue: Queue.mainQueue())
@@ -1081,7 +1196,9 @@ public final class SharedWakeupManager {
                 
                 timer.invalidate()
                 
-                endTaskAfterTransactionsComplete = taskId
+                //CloudVeil start
+                releaseAfterTransactionsComplete.append(self.endBackgroundTaskAfterTransactions(taskId))
+                //CloudVeil end
                 
                 self.isInBackgroundExtension = false
             }
@@ -1098,7 +1215,9 @@ public final class SharedWakeupManager {
             }
         }
         
-        self.updateAccounts(hasTasks: hasTasksForBackgroundExtension, endTaskAfterTransactionsComplete: endTaskAfterTransactionsComplete)
+        //CloudVeil start
+        self.updateAccounts(hasTasks: hasTasksForBackgroundExtension, releaseAfterTransactionsComplete: releaseAfterTransactionsComplete)
+        //CloudVeil end
         
         /*if !self.inForeground && pendingMessageCount != 0 && !self.hasActiveAudioSession {
             if self.silenceAudioRenderer == nil {
@@ -1133,9 +1252,15 @@ public final class SharedWakeupManager {
         }*/
     }
     
-    private func updateAccounts(hasTasks: Bool, endTaskAfterTransactionsComplete: UIBackgroundTaskIdentifier?) {
+    //CloudVeil start
+    private func updateAccounts(hasTasks: Bool, releaseAfterTransactionsComplete: [() -> Void]) {
+    //CloudVeil end
         if self.inForeground || self.hasActiveAudioSession || self.isInBackgroundExtension || self.backgroundProcessingTaskId != nil || self.backgroundStoryProcessingTaskId != nil || (hasTasks && self.currentExternalCompletion != nil) || self.activeExplicitExtensionTimer != nil || self.silenceAudioRenderer != nil {
             Logger.shared.log("Wakeup", "enableBeginTransactions: true (active)")
+            
+            //CloudVeil start
+            self.hasGivenUpBackgroundTime = false
+            //CloudVeil end
             
             for (account, primary, tasks) in self.accountsAndTasks {
                 account.postbox.setCanBeginTransactions(true)
@@ -1150,14 +1275,23 @@ public final class SharedWakeupManager {
                 account.shouldKeepBackgroundDownloadConnections.set(.single(tasks.backgroundDownloads))
             }
             
-            if let endTaskAfterTransactionsComplete {
-                self.endBackgroundTask(endTaskAfterTransactionsComplete)
+            //CloudVeil start
+            for release in releaseAfterTransactionsComplete {
+                release()
             }
         } else {
+            // Giving up background time may be the app's last: transactions stop even inside the extension window,
+            // and stay stopped until new time is granted. Not while a push's completion is still held: that is time
+            // the app keeps, and its own release, which passes here, stops them.
+            let holdsPushCompletion = self.currentExternalCompletion != nil || !self.heldPushCompletions.isEmpty
+            if !releaseAfterTransactionsComplete.isEmpty && !holdsPushCompletion {
+                self.hasGivenUpBackgroundTime = true
+            }
             var enableBeginTransactions = false
-            if self.allowBackgroundTimeExtensionDeadlineTimer != nil {
+            if self.allowBackgroundTimeExtensionDeadlineTimer != nil && !self.hasGivenUpBackgroundTime {
                 enableBeginTransactions = true
             }
+            //CloudVeil end
             Logger.shared.log("Wakeup", "enableBeginTransactions: \(enableBeginTransactions)")
             
             final class CompletionObservationState {
@@ -1181,9 +1315,14 @@ public final class SharedWakeupManager {
                             shouldComplete = true
                         }
                     }
-                    if shouldComplete, let endTaskAfterTransactionsComplete {
-                        self.endBackgroundTask(endTaskAfterTransactionsComplete)
+                    //CloudVeil start
+                    if shouldComplete && !releaseAfterTransactionsComplete.isEmpty {
+                        Logger.shared.log("Wakeup", "transactions complete, releasing \(releaseAfterTransactionsComplete.count)")
+                        for release in releaseAfterTransactionsComplete {
+                            release()
+                        }
                     }
+                    //CloudVeil end
                 }
             }
             
