@@ -905,7 +905,14 @@ private final class WidgetIntentHandler {
         let encryptionParameters = ValueBoxEncryptionParameters(forceEncryptionIfNoSet: false, key: ValueBoxEncryptionParameters.Key(data: deviceSpecificEncryptionParameters.key)!, salt: ValueBoxEncryptionParameters.Salt(data: deviceSpecificEncryptionParameters.salt)!)
         self.encryptionParameters = encryptionParameters
         
-        let view = AccountManager<TelegramAccountManagerTypes>.getCurrentRecords(basePath: rootPath + "/accounts-metadata")
+        //CloudVeil start
+        // Nil (no account yet, or the file is still protected before the first unlock) is
+        // answered as no accounts.
+        guard let view = AccountManager<TelegramAccountManagerTypes>.getCurrentRecords(basePath: rootPath + "/accounts-metadata") else {
+            self.allAccounts.set(.single([]))
+            return
+        }
+        //CloudVeil end
         
         var result: [(AccountRecordId, Int, PeerId, Bool)] = []
         for record in view.records {
