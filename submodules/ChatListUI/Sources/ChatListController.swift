@@ -1421,6 +1421,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                 //CloudVeil start
                 let itemIdString = "\(peer.id.id)"
                 if !self.beginDebouncedPeerAction(itemIdString: itemIdString, threadId: threadId) {
+                    self.chatListDisplayNode.clearHighlightAnimated(true)
                     return
                 }
 
@@ -1429,6 +1430,8 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                     guard let self else {
                         return
                     }
+                    // The check has answered, so the next tap on this chat must work right away.
+                    self.activePreviewKeys = self.activePreviewKeys.filter { !$0.hasPrefix("\(itemIdString)_\(threadId ?? 0)_") }
                     if didHandle {
                         return
                     }
