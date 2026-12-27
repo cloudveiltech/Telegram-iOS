@@ -1648,6 +1648,11 @@ private func cloudVeilIsPeerAllowed(peerId: PeerId, peers: SimpleDictionary<Peer
         isPeerAvailable = CloudVeilSecurityController.shared.isAvailable(botID: peerIdInt)
     } else if peers[peerId] is TelegramUser {
         isPeerAvailable = CloudVeilSecurityController.shared.isAvailable(userID: peerIdInt)
+    } else if peerId.namespace == Namespaces.Peer.SecretChat && !CloudVeilSecurityController.shared.isSecretChatAvailable {
+        isPeerAvailable = false
+    } else if let secretChat = peers[peerId] as? TelegramSecretChat {
+        // A secret chat has its own id, the server knows only the person's id.
+        isPeerAvailable = CloudVeilSecurityController.shared.isAvailable(userID: NSInteger(secretChat.regularPeerId.id._internalGetInt64Value()))
     }
 
     return isPeerAvailable == true
