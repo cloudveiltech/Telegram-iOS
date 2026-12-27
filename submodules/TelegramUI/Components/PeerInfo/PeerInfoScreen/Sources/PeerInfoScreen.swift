@@ -6892,7 +6892,9 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
         if self.switchToRecommendedChannels {
             initialPaneKey = .similarChannels
         } else if let _ = self.switchToGiftsTarget {
-            initialPaneKey = .gifts
+            //CloudVeil start: the Gifts tab is always removed, so open the profile normally
+            initialPaneKey = nil
+            //CloudVeil end
         } else if self.switchToGroupsInCommon {
             initialPaneKey = .groupsInCommon
         } else if self.switchToStoryFolder != nil {
