@@ -1632,12 +1632,15 @@ public struct ApprovedGlobalPostQueryState: Equatable {
 }
 
 // CloudVeil: Central availability check for a single message's peer.
-// nil means unknown (allowed for now), false means blocked, true means allowed.
+// nil means not checked by the server yet (hidden), false means blocked, true means allowed.
 private func cloudVeilIsPeerAllowed(peerId: PeerId, peers: SimpleDictionary<PeerId, Peer>) -> Bool {
     let peerIdInt = NSInteger(peerId.id._internalGetInt64Value())
 
     var isPeerAvailable: Bool? = true
     if peerId.namespace == Namespaces.Peer.CloudGroup {
+        isPeerAvailable = CloudVeilSecurityController.shared.isAvailable(groupID: -peerIdInt)
+    } else if let channel = peers[peerId] as? TelegramChannel, case .group = channel.info {
+        // Supergroups use the CloudChannel namespace, but the server lists them under groups.
         isPeerAvailable = CloudVeilSecurityController.shared.isAvailable(groupID: -peerIdInt)
     } else if peerId.namespace == Namespaces.Peer.CloudChannel {
         isPeerAvailable = CloudVeilSecurityController.shared.isAvailable(channelID: -peerIdInt)
