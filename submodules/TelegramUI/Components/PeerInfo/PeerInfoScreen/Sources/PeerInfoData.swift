@@ -496,7 +496,15 @@ final class PeerInfoScreenData {
         self.threadNotificationSettings = threadNotificationSettings
         self.globalNotificationSettings = globalNotificationSettings
         self._isContact = isContact
-        self.availablePanes = availablePanes
+        //CloudVeil start: remove gifts, and stories if disabled
+        let disableStories = CloudVeilSecurityController.shared.disableStories
+        self.availablePanes = availablePanes.filter { key in
+            if key == .gifts {
+                return false
+            }
+            return !(disableStories && (key == .stories || key == .storyArchive))
+        }
+        //CloudVeil end
         self.groupsInCommon = groupsInCommon
         self.linkedDiscussionPeer = linkedDiscussionPeer
         self.linkedMonoforumPeer = linkedMonoforumPeer

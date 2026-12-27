@@ -24,7 +24,6 @@ import UndoUI
 import HorizontalTabsComponent
 import GlassBackgroundComponent
 import EdgeEffect
-import CloudVeilSecurityManager
 
 final class PeerInfoPaneWrapper {
     let key: PeerInfoPaneKey
@@ -917,16 +916,8 @@ final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizerDelegat
     
     func update(size: CGSize, sideInset: CGFloat, topInset: CGFloat, bottomInset: CGFloat, deviceMetrics: DeviceMetrics, visibleHeight: CGFloat, expansionFraction: CGFloat, presentationData: PresentationData, data: PeerInfoScreenData?, areTabsHidden: Bool, disableTabSwitching: Bool, navigationHeight: CGFloat, transition: ContainedViewLayoutTransition) {
         let previousAvailablePanes = self.currentAvailablePanes
-        var availablePanes = data?.availablePanes ?? []
-        
-        //CloudVeil start: remove gifts and stories if disabled
-        availablePanes.removeAll { $0 == .gifts }
-        if CloudVeilSecurityController.shared.disableStories {
-            availablePanes.removeAll { $0 == .stories || $0 == .storyArchive }
-        }
-        //CloudVeil end: remove gifts and stories if disabled
-        
-        self.currentAvailablePanes = availablePanes
+        let availablePanes = data?.availablePanes ?? []
+        self.currentAvailablePanes = data?.availablePanes
         
         let previousPaneKeys = Set<PeerInfoPaneKey>(self.currentPanes.keys)
         
