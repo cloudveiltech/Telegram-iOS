@@ -115,7 +115,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
     fileprivate private(set) var primaryContext: ChatListLocationContext?
     private let primaryInfoReady = Promise<Bool>()
 
-    // CloudVeil: Debounce duplicate chat-list activations (tap and long-press) for the same peer.
+    // CloudVeil: Debounce duplicate chat-list taps for the same peer.
     private var activePreviewKeys: Set<String> = []
     private let mainReady = Promise<Bool>()
     private let storiesReady = Promise<Bool>()
@@ -1909,20 +1909,11 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                 return
             }
 
-            // CloudVeil: Prevent multiple preview activations for the same gesture
-            let itemIdString: String
-            switch item.content {
-            case let .peer(peerData):
-                itemIdString = "\(peerData.peer.peerId.id)"
-            case let .groupReference(groupReference):
-                itemIdString = "group_\(groupReference.groupId)"
-            case .loading:
-                itemIdString = "loading"
-            }
-            if !strongSelf.beginDebouncedPeerAction(itemIdString: itemIdString, threadId: threadId) {
-                gesture?.cancel()
-                return
-            }
+            //CloudVeil start
+            // No lock here on purpose. A 2 second lock made the next tap on the same chat do nothing.
+            // One long press cannot open two menus: the gesture fires once and checkPeerIsAllowed answers once.
+            // Known rare case, same as in Telegram: a second press before the menu appears can open an extra menu.
+            //CloudVeil end
             
             var joined = false
             if case let .peer(peerData) = item.content, let message = peerData.messages.first {
