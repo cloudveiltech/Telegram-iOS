@@ -14,11 +14,11 @@ func presentCloudVeilBlockedLinkAlert(context: AccountContext, navigationControl
         TextAlertAction(type: .genericAction, title: presentationData.strings.Common_OK, action: {
         }),
     ]
-    if let orgId = CloudVeilSecurityController.shared.organizationId {
+    if let policyUrl = CloudVeilSecurityController.shared.organizationPolicyUrl {
         actions.append(TextAlertAction(type: .defaultAction, title: "View Policy", action: {
             context.sharedContext.openExternalUrl(
                 context: context, urlContext: .generic,
-                url: "https://messenger.cloudveil.org/organization/policy/\(orgId)",
+                url: policyUrl,
                 forceExternal: false, presentationData: presentationData,
                 navigationController: navigationController, dismissInput: {}
             )

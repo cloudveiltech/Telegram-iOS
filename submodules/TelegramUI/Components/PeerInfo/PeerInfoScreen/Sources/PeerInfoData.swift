@@ -16,6 +16,9 @@ import PeerInfoVisualMediaPaneNode
 import PhotoResources
 import PeerInfoPaneNode
 import WebUI
+// CloudVeil: non-blockable bots
+import CloudVeilSecurityManager
+// CloudVeil end
 
 enum PeerInfoUpdatingAvatar {
     case none
@@ -493,7 +496,15 @@ final class PeerInfoScreenData {
         self.threadNotificationSettings = threadNotificationSettings
         self.globalNotificationSettings = globalNotificationSettings
         self._isContact = isContact
-        self.availablePanes = availablePanes
+        //CloudVeil start: remove gifts, and stories if disabled
+        let disableStories = CloudVeilSecurityController.shared.disableStories
+        self.availablePanes = availablePanes.filter { key in
+            if key == .gifts {
+                return false
+            }
+            return !(disableStories && (key == .stories || key == .storyArchive))
+        }
+        //CloudVeil end
         self.groupsInCommon = groupsInCommon
         self.linkedDiscussionPeer = linkedDiscussionPeer
         self.linkedMonoforumPeer = linkedMonoforumPeer
@@ -2472,7 +2483,9 @@ func peerInfoHeaderButtons(peer: EnginePeer?, cachedData: CachedPeerData?, isOpe
             result.append(.search)
         }
         
-        if user.botInfo != nil, let cachedData = cachedData as? CachedUserData, !cachedData.isBlocked {
+        // CloudVeil: non-blockable bots
+        if user.botInfo != nil, let cachedData = cachedData as? CachedUserData, !cachedData.isBlocked, !CloudVeilSecurityController.shared.isNonblockableBot(user.id.id._internalGetInt64Value()) {
+            // CloudVeil end
             result.append(.stop)
         }
         
